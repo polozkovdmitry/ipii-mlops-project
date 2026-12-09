@@ -1,0 +1,47 @@
+{
+  "uid": "mailguard-stage0",
+  "title": "MailGuard — заглушка этапа 0",
+  "description": "Проверка подключения к БД. Трек D заменяет этот файл своими дашбордами.",
+  "tags": ["mailguard", "stub"],
+  "timezone": "browser",
+  "schemaVersion": 39,
+  "version": 1,
+  "refresh": "10s",
+  "time": { "from": "now-3h", "to": "now" },
+  "panels": [
+    {
+      "id": 1,
+      "type": "stat",
+      "title": "Писем в базе",
+      "gridPos": { "x": 0, "y": 0, "w": 8, "h": 6 },
+      "datasource": { "type": "grafana-postgresql-datasource", "uid": "mailguard-pg" },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": { "type": "grafana-postgresql-datasource", "uid": "mailguard-pg" },
+          "editorMode": "code",
+          "format": "table",
+          "rawQuery": true,
+          "rawSql": "SELECT count(*) AS \"Писем\" FROM emails"
+        }
+      ]
+    },
+    {
+      "id": 2,
+      "type": "table",
+      "title": "Версии модели",
+      "gridPos": { "x": 8, "y": 0, "w": 16, "h": 6 },
+      "datasource": { "type": "grafana-postgresql-datasource", "uid": "mailguard-pg" },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": { "type": "grafana-postgresql-datasource", "uid": "mailguard-pg" },
+          "editorMode": "code",
+          "format": "table",
+          "rawQuery": true,
+          "rawSql": "SELECT version AS \"Версия\", status AS \"Статус\", activated_at AS \"Активирована\", trigger AS \"Причина\" FROM model_versions ORDER BY version DESC"
+        }
+      ]
+    }
+  ]
+}

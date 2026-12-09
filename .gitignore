@@ -2,9 +2,19 @@
 venv/
 __pycache__/
 *.pyc
-.env
 .ipynb_checkpoints/
-data/
-models/
 mlruns/
 .DS_Store
+
+# runtime
+logs/
+
+# сырые данные (трек B скачивает их скриптом)
+ml/raw/
+
+# модели: в git только базовая v1, остальные версии создаются при работе
+models/*
+!models/v1/
+
+# архивы обмена
+*.zip

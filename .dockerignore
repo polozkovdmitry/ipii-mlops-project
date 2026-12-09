@@ -1,0 +1,11 @@
+.git
+.venv
+venv
+**/__pycache__
+**/*.pyc
+logs
+models
+ml/raw
+ml/data
+docs
+*.zip
