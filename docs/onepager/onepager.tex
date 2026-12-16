@@ -1,0 +1,111 @@
+% One-pager MailGuard: один слайд 16:9.
+% Сборка: xelatex onepager.tex (дважды), шрифт PT Sans (есть в macOS), иначе TeX Gyre Heros.
+\documentclass[aspectratio=169,10pt]{beamer}
+\usepackage{fontspec}
+\usepackage[russian]{babel}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,fit,calc,backgrounds}
+\usepackage{array,booktabs}
+\input{colors}
+
+\setbeamertemplate{navigation symbols}{}
+\setbeamersize{text margin left=4.5mm, text margin right=4.5mm}
+\setbeamercolor{normal text}{fg=mgInk}
+\usefonttheme{professionalfonts}
+
+\newcommand{\body}{\fontsize{5.8}{7}\selectfont}
+\newcommand{\fine}{\fontsize{5}{6}\selectfont}
+\newcommand{\head}[1]{{\fontsize{6.9}{8}\selectfont\bfseries\color{mgNavy}#1\par}\vspace{1pt}%
+  {\color{mgNavy!35}\hrule height 0.4pt}\vspace{2.6pt}}
+\newcommand{\good}[1]{\textcolor{mgGood}{\bfseries #1}}
+% Пункт списка без beamer-itemize (тот навязывает свои размеры шрифта)
+\newcommand{\bull}{\par\noindent\hangindent=6.5pt\hangafter=1%
+  \makebox[6.5pt][l]{\textcolor{mgNavy}{\textbullet}}}
+\newenvironment{pts}{\body\raggedright\setlength{\parskip}{1.4pt}}{\par\setlength{\parskip}{0pt}}
+
+\begin{document}
+\begin{frame}[plain,t]
+  % --- шапка ---
+  \begin{tikzpicture}[remember picture, overlay]
+    \fill[mgNavy] (current page.north west) rectangle ([yshift=-13.5mm]current page.north east);
+    \node[anchor=north west, text=white, inner sep=0] at ([xshift=4.5mm,yshift=-2.6mm]current page.north west)
+      {\fontsize{17}{19}\selectfont\bfseries MailGuard};
+    \node[anchor=north west, text=white!85!mgNavy, inner sep=0] at ([xshift=4.5mm,yshift=-8.9mm]current page.north west)
+      {\fontsize{7.4}{8.5}\selectfont фильтр спама и фишинга, который учится на исправлениях пользователей};
+    \node[anchor=north east, text=white!80!mgNavy, align=right, inner sep=0] at ([xshift=-4.5mm,yshift=-3mm]current page.north east)
+      {\fontsize{6}{7.6}\selectfont Полозков Дмитрий · Борис Разумовский\\
+       \fontsize{6}{7.6}\selectfont Данил Баженов · Кирилл Никулин\\
+       \fontsize{5.6}{7.6}\selectfont github.com/polozkovdmitry/ipii-mlops-project};
+  \end{tikzpicture}
+
+  \vspace{11.6mm}
+  \begin{columns}[T,totalwidth=\textwidth]
+    % --- левая колонка: задача, решение, результат ---
+    \begin{column}{0.335\textwidth}
+      \head{Задача}
+      \begin{pts}
+        \bull Фишинг~— главный вход для атак на компании, и его тексты быстро меняются: фильтр, обученный один раз, начинает пропускать новые атаки.
+        \bull Ошибка стоит денег в обе стороны: \textbf{пропущенный фишинг}~— инцидент безопасности, \textbf{ложная блокировка}~— потерянное письмо клиента.
+      \end{pts}
+      \vspace{3pt}
+      \head{Решение}
+      \begin{pts}
+        \bull Письма идут через Kafka, модель относит каждое к~одному из классов: обычное, спам, фишинг.
+        \bull Пользователи исправляют ошибки, Airflow дообучает модель на исправлениях.
+        \bull Новая версия выкатывается, только если она не хуже текущей, и подменяется в~сервисе \textbf{без остановки}.
+      \end{pts}
+      \vspace{3pt}
+      \head{Результат демо-прогона}
+      {\body\raggedright За 11 минут бот прислал \textbf{63 исправления}, плановое переобучение выкатило v2 автоматически.\par}
+      \vspace{3pt}
+      {\body
+      \renewcommand{\arraystretch}{1.12}
+      \begin{tabular*}{\linewidth}{@{}l@{\extracolsep{\fill}}rr@{}}
+        \toprule
+        & \textbf{v1} & \textbf{v2} \\
+        \midrule
+        Поймано фишинга & 26\% & \good{82\%} \\
+        Ложные блокировки & 1,4\% & 1,4\% \\
+        Accuracy & 80\% & \good{94\%} \\
+        \bottomrule
+      \end{tabular*}\par}
+      \vspace{2pt}
+      {\fine\raggedright\color{mgMuted} На 3\,265 письмах потока, которых v2 не видела при обучении. Macro-F1 на контрольной выборке: 0,958 $\to$ 0,957.\par}
+    \end{column}
+
+    % --- правая колонка: архитектура и цифры ---
+    \begin{column}{0.645\textwidth}
+      \head{Архитектура}
+      \vspace{-1pt}
+      \resizebox{\linewidth}{!}{\input{diagram}}\par
+      \vspace{4pt}
+      \noindent\begin{minipage}[t]{0.33\linewidth}
+        \head{Данные и модель}
+        \begin{pts}
+          \bull Enron-Spam + фишинг Назарио
+          \bull train / test / поток: 10,8 / 2,2 / 5~тыс.
+          \bull Дрейф: доля фишинга 5\% $\to$ 40\%, тексты 2022–2025
+          \bull TF-IDF + LogReg, macro-F1 0,958
+        \end{pts}
+      \end{minipage}\hfill
+      \begin{minipage}[t]{0.31\linewidth}
+        \head{Стек}
+        \begin{pts}
+          \bull Docker Compose: одна команда, $\approx$\,2,3~ГБ
+          \bull Kafka · PostgreSQL · Airflow
+          \bull FastAPI · scikit-learn
+          \bull Streamlit · Grafana · логи JSON
+        \end{pts}
+      \end{minipage}\hfill
+      \begin{minipage}[t]{0.31\linewidth}
+        \head{Производительность}
+        \begin{pts}
+          \bull HTTP: \textbf{305 запросов/с}, p95 16~мс
+          \bull Kafka $\to$ БД: 362 письма/с, с~3 воркерами \textbf{584}
+          \bull Замена модели: до 30~с, без перезапуска
+        \end{pts}
+      \end{minipage}
+    \end{column}
+  \end{columns}
+\end{frame}
+\end{document}

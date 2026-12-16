@@ -1,0 +1,493 @@
+{
+  "uid": "mg-business",
+  "title": "MailGuard — Бизнес",
+  "tags": [
+    "MailGuard"
+  ],
+  "timezone": "utc",
+  "schemaVersion": 40,
+  "version": 1,
+  "editable": false,
+  "refresh": "10s",
+  "time": {
+    "from": "now-3h",
+    "to": "now"
+  },
+  "graphTooltip": 1,
+  "panels": [
+    {
+      "title": "Заблокировано угроз",
+      "type": "stat",
+      "gridPos": {
+        "x": 0,
+        "y": 0,
+        "w": 8,
+        "h": 5
+      },
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "mailguard-pg"
+      },
+      "options": {
+        "graphMode": "none",
+        "textMode": "value",
+        "colorMode": "value",
+        "reduceOptions": {
+          "values": false,
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": ""
+        }
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "noValue": "—",
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "green"
+          }
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "mailguard-pg"
+          },
+          "editorMode": "code",
+          "format": "table",
+          "rawQuery": true,
+          "rawSql": "SELECT count(*) FROM v_emails WHERE $__timeFilter(received_at) AND predicted_label IN ('spam','phishing')"
+        }
+      ],
+      "description": "Письма, которым модель присвоила класс «Спам» или «Фишинг».",
+      "id": 1
+    },
+    {
+      "title": "Ложная блокировка · FPR",
+      "type": "stat",
+      "gridPos": {
+        "x": 8,
+        "y": 0,
+        "w": 8,
+        "h": 5
+      },
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "mailguard-pg"
+      },
+      "options": {
+        "graphMode": "none",
+        "textMode": "value",
+        "colorMode": "value",
+        "reduceOptions": {
+          "values": false,
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": ""
+        }
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percentunit",
+          "noValue": "—",
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "orange"
+          },
+          "min": 0,
+          "max": 1,
+          "decimals": 1
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "mailguard-pg"
+          },
+          "editorMode": "code",
+          "format": "table",
+          "rawQuery": true,
+          "rawSql": "SELECT count(*) FILTER (WHERE predicted_label IN ('spam','phishing'))::float / nullif(count(*),0)\nFROM v_emails WHERE $__timeFilter(received_at) AND true_label='legit'"
+        }
+      ],
+      "id": 2
+    },
+    {
+      "title": "Поймано фишинга · полнота",
+      "type": "stat",
+      "gridPos": {
+        "x": 16,
+        "y": 0,
+        "w": 8,
+        "h": 5
+      },
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "mailguard-pg"
+      },
+      "options": {
+        "graphMode": "none",
+        "textMode": "value",
+        "colorMode": "value",
+        "reduceOptions": {
+          "values": false,
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": ""
+        }
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percentunit",
+          "noValue": "—",
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "green"
+          },
+          "min": 0,
+          "max": 1,
+          "decimals": 1
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "mailguard-pg"
+          },
+          "editorMode": "code",
+          "format": "table",
+          "rawQuery": true,
+          "rawSql": "SELECT count(*) FILTER (WHERE predicted_label='phishing')::float / nullif(count(*),0)\nFROM v_emails WHERE $__timeFilter(received_at) AND true_label='phishing'"
+        }
+      ],
+      "id": 3
+    },
+    {
+      "title": "Ложная блокировка · окно 15 минут",
+      "type": "timeseries",
+      "gridPos": {
+        "x": 0,
+        "y": 5,
+        "w": 12,
+        "h": 8
+      },
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "mailguard-pg"
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percentunit",
+          "noValue": "—",
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "orange"
+          },
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 2,
+            "fillOpacity": 10,
+            "showPoints": "auto",
+            "spanNulls": false,
+            "axisSoftMax": 0.01
+          },
+          "min": 0,
+          "decimals": 1
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "mailguard-pg"
+          },
+          "editorMode": "code",
+          "format": "time_series",
+          "rawQuery": true,
+          "rawSql": "WITH bounds AS (\n    SELECT $__timeFrom()::timestamptz AS lo, $__timeTo()::timestamptz AS hi\n), ticks AS (\n    SELECT generate_series(hi, lo - interval '15 minutes', interval '-1 minute') AS t FROM bounds\n), per_minute AS (\n    SELECT date_bin('1 minute', received_at, hi) + interval '1 minute' AS t,\n           count(*) FILTER (WHERE true_label='legit' AND predicted_label IN ('spam','phishing')) AS fp,\n           count(*) FILTER (WHERE true_label='legit') AS actual_legit\n    FROM v_emails CROSS JOIN bounds\n    WHERE received_at >= lo - interval '15 minutes' AND received_at < hi\n    GROUP BY 1\n), windows AS (\n    SELECT t,\n           sum(coalesce(fp,0)) OVER w AS fp,\n           sum(coalesce(actual_legit,0)) OVER w AS actual_legit\n    FROM ticks LEFT JOIN per_minute USING(t)\n    WINDOW w AS (ORDER BY t ROWS BETWEEN 14 PRECEDING AND CURRENT ROW)\n)\nSELECT t AS time,\n       fp::float/nullif(actual_legit,0) AS \"FPR\"\nFROM windows CROSS JOIN bounds WHERE t>=lo ORDER BY t"
+        }
+      ],
+      "description": "Доля обычных писем, ошибочно отправленных в спам или фишинг. Чем ниже, тем лучше.",
+      "id": 4
+    },
+    {
+      "title": "Поймано фишинга · окно 15 минут",
+      "type": "timeseries",
+      "gridPos": {
+        "x": 12,
+        "y": 5,
+        "w": 12,
+        "h": 8
+      },
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "mailguard-pg"
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percentunit",
+          "noValue": "—",
+          "color": {
+            "mode": "palette-classic"
+          },
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 2,
+            "fillOpacity": 10,
+            "showPoints": "auto",
+            "spanNulls": false,
+            "axisSoftMax": 0.01
+          },
+          "min": 0,
+          "decimals": 1
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "mailguard-pg"
+          },
+          "editorMode": "code",
+          "format": "time_series",
+          "rawQuery": true,
+          "rawSql": "WITH bounds AS (\n    SELECT $__timeFrom()::timestamptz AS lo, $__timeTo()::timestamptz AS hi\n), ticks AS (\n    SELECT generate_series(hi, lo - interval '15 minutes', interval '-1 minute') AS t FROM bounds\n), per_minute AS (\n    SELECT date_bin('1 minute', received_at, hi) + interval '1 minute' AS t,\n           count(*) FILTER (WHERE true_label='phishing') AS actual_phishing,\n           count(*) FILTER (WHERE true_label='phishing' AND predicted_label=true_label) AS tp_phishing\n    FROM v_emails CROSS JOIN bounds\n    WHERE received_at >= lo - interval '15 minutes' AND received_at < hi\n    GROUP BY 1\n), windows AS (\n    SELECT t,\n           sum(coalesce(actual_phishing,0)) OVER w AS actual_phishing,\n           sum(coalesce(tp_phishing,0)) OVER w AS tp_phishing\n    FROM ticks LEFT JOIN per_minute USING(t)\n    WINDOW w AS (ORDER BY t ROWS BETWEEN 14 PRECEDING AND CURRENT ROW)\n)\nSELECT t AS time,\n       tp_phishing::float/nullif(actual_phishing,0) AS \"Полнота\"\nFROM windows CROSS JOIN bounds WHERE t>=lo ORDER BY t"
+        }
+      ],
+      "id": 5
+    },
+    {
+      "title": "Качество на размеченных письмах · окно 15 минут",
+      "type": "timeseries",
+      "gridPos": {
+        "x": 0,
+        "y": 13,
+        "w": 12,
+        "h": 8
+      },
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "mailguard-pg"
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percentunit",
+          "noValue": "—",
+          "color": {
+            "mode": "palette-classic"
+          },
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 2,
+            "fillOpacity": 10,
+            "showPoints": "auto",
+            "spanNulls": false,
+            "axisSoftMax": 0.01
+          },
+          "min": 0,
+          "decimals": 1
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "mailguard-pg"
+          },
+          "editorMode": "code",
+          "format": "time_series",
+          "rawQuery": true,
+          "rawSql": "WITH bounds AS (\n    SELECT $__timeFrom()::timestamptz AS lo, $__timeTo()::timestamptz AS hi\n), ticks AS (\n    SELECT generate_series(hi, lo - interval '15 minutes', interval '-1 minute') AS t FROM bounds\n), per_minute AS (\n    SELECT date_bin('1 minute', received_at, hi) + interval '1 minute' AS t,\n           count(true_label) AS labelled,\n           count(*) FILTER (WHERE predicted_label=true_label) AS hit,\n           count(*) FILTER (WHERE true_label='legit') AS actual_legit,\n           count(*) FILTER (WHERE true_label IS NOT NULL AND predicted_label='legit') AS pred_legit,\n           count(*) FILTER (WHERE true_label='legit' AND predicted_label=true_label) AS tp_legit,\n           count(*) FILTER (WHERE true_label='spam') AS actual_spam,\n           count(*) FILTER (WHERE true_label IS NOT NULL AND predicted_label='spam') AS pred_spam,\n           count(*) FILTER (WHERE true_label='spam' AND predicted_label=true_label) AS tp_spam,\n           count(*) FILTER (WHERE true_label='phishing') AS actual_phishing,\n           count(*) FILTER (WHERE true_label IS NOT NULL AND predicted_label='phishing') AS pred_phishing,\n           count(*) FILTER (WHERE true_label='phishing' AND predicted_label=true_label) AS tp_phishing\n    FROM v_emails CROSS JOIN bounds\n    WHERE received_at >= lo - interval '15 minutes' AND received_at < hi\n    GROUP BY 1\n), windows AS (\n    SELECT t,\n           sum(coalesce(labelled,0)) OVER w AS labelled,\n           sum(coalesce(hit,0)) OVER w AS hit,\n           sum(coalesce(actual_legit,0)) OVER w AS actual_legit,\n           sum(coalesce(pred_legit,0)) OVER w AS pred_legit,\n           sum(coalesce(tp_legit,0)) OVER w AS tp_legit,\n           sum(coalesce(actual_spam,0)) OVER w AS actual_spam,\n           sum(coalesce(pred_spam,0)) OVER w AS pred_spam,\n           sum(coalesce(tp_spam,0)) OVER w AS tp_spam,\n           sum(coalesce(actual_phishing,0)) OVER w AS actual_phishing,\n           sum(coalesce(pred_phishing,0)) OVER w AS pred_phishing,\n           sum(coalesce(tp_phishing,0)) OVER w AS tp_phishing\n    FROM ticks LEFT JOIN per_minute USING(t)\n    WINDOW w AS (ORDER BY t ROWS BETWEEN 14 PRECEDING AND CURRENT ROW)\n)\nSELECT t AS time,\n       hit::float/nullif(labelled,0) AS \"Верных ответов (Accuracy)\",\n       CASE WHEN labelled>0 THEN (coalesce(2.0*tp_legit/nullif(actual_legit+pred_legit,0),0) +\n          coalesce(2.0*tp_spam/nullif(actual_spam+pred_spam,0),0) +\n          coalesce(2.0*tp_phishing/nullif(actual_phishing+pred_phishing,0),0))/3 END AS \"Macro-F1\"\nFROM windows CROSS JOIN bounds WHERE t>=lo ORDER BY t"
+        }
+      ],
+      "id": 6
+    },
+    {
+      "title": "Доля исправлений · окно 15 минут",
+      "type": "timeseries",
+      "gridPos": {
+        "x": 12,
+        "y": 13,
+        "w": 12,
+        "h": 8
+      },
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "mailguard-pg"
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percentunit",
+          "noValue": "—",
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "blue"
+          },
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 2,
+            "fillOpacity": 10,
+            "showPoints": "auto",
+            "spanNulls": false,
+            "axisSoftMax": 0.01
+          },
+          "min": 0,
+          "decimals": 1
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "mailguard-pg"
+          },
+          "editorMode": "code",
+          "format": "time_series",
+          "rawQuery": true,
+          "rawSql": "WITH bounds AS (\n    SELECT $__timeFrom()::timestamptz AS lo, $__timeTo()::timestamptz AS hi\n), ticks AS (\n    SELECT generate_series(hi, lo - interval '15 minutes', interval '-1 minute') AS t FROM bounds\n), per_minute AS (\n    SELECT date_bin('1 minute', received_at, hi) + interval '1 minute' AS t,\n           count(*) AS n,\n           count(*) FILTER (WHERE predicted_label <> feedback_label) AS edits\n    FROM v_emails CROSS JOIN bounds\n    WHERE received_at >= lo - interval '15 minutes' AND received_at < hi\n    GROUP BY 1\n), windows AS (\n    SELECT t,\n           sum(coalesce(n,0)) OVER w AS n,\n           sum(coalesce(edits,0)) OVER w AS edits\n    FROM ticks LEFT JOIN per_minute USING(t)\n    WINDOW w AS (ORDER BY t ROWS BETWEEN 14 PRECEDING AND CURRENT ROW)\n)\nSELECT t AS time,\n       edits::float/nullif(n,0) AS \"Исправлено\"\nFROM windows CROSS JOIN bounds WHERE t>=lo ORDER BY t"
+        }
+      ],
+      "description": "Учитывается только последняя оценка каждого письма. Знаменатель — все письма в окне.",
+      "id": 7
+    },
+    {
+      "title": "Суточная витрина · UTC",
+      "type": "table",
+      "gridPos": {
+        "x": 0,
+        "y": 21,
+        "w": 24,
+        "h": 7
+      },
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "mailguard-pg"
+      },
+      "options": {
+        "showHeader": true,
+        "cellHeight": "md"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "noValue": "—",
+          "color": {
+            "mode": "palette-classic"
+          }
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "mailguard-pg"
+          },
+          "editorMode": "code",
+          "format": "table",
+          "rawQuery": true,
+          "rawSql": "SELECT to_char(day,'DD.MM.YYYY') AS \"Дата\", n_emails AS \"Писем\", n_with_truth AS \"Размечено\",\n       n_corrections AS \"Исправлений\", round(correction_rate::numeric*100,2) AS \"Правки, %\",\n       round(fpr_legit_truth::numeric*100,2) AS \"FPR, %\",\n       round(recall_phishing_truth::numeric*100,2) AS \"Полнота, %\",\n       round(accuracy_truth::numeric*100,2) AS \"Верных, %\",\n       round(macro_f1_truth::numeric,3) AS \"Macro-F1\", model_versions_used AS \"Версии\",\n       to_char(updated_at AT TIME ZONE 'UTC','DD.MM HH24:MI') AS \"Обновлено\"\nFROM daily_metrics WHERE day BETWEEN ($__timeFrom()::timestamptz AT TIME ZONE 'UTC')::date\n                                AND ($__timeTo()::timestamptz AT TIME ZONE 'UTC')::date ORDER BY day DESC"
+        }
+      ],
+      "id": 8
+    }
+  ],
+  "annotations": {
+    "list": [
+      {
+        "name": "Смена модели",
+        "datasource": {
+          "type": "grafana-postgresql-datasource",
+          "uid": "mailguard-pg"
+        },
+        "enable": true,
+        "hide": false,
+        "iconColor": "#AE8FFF",
+        "rawSql": "SELECT activated_at AS time, concat('Активирована модель v', version) AS text,\n       concat('v', version) AS tags FROM model_versions WHERE $__timeFilter(activated_at) ORDER BY 1",
+        "target": {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "mailguard-pg"
+          },
+          "editorMode": "code",
+          "format": "table",
+          "rawQuery": true,
+          "rawSql": "SELECT activated_at AS time, concat('Активирована модель v', version) AS text,\n       concat('v', version) AS tags FROM model_versions WHERE $__timeFilter(activated_at) ORDER BY 1"
+        }
+      }
+    ]
+  },
+  "links": [
+    {
+      "type": "dashboards",
+      "tags": [
+        "MailGuard"
+      ],
+      "includeVars": true,
+      "keepTime": true
+    }
+  ]
+}

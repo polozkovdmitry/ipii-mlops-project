@@ -1,0 +1,11 @@
+# Общие ML-библиотеки для всех образов, которые обучают или загружают модель
+# (airflow, api, worker). numpy и pandas совпадают с constraints Airflow 2.10.5.
+scikit-learn==1.5.2
+scipy==1.14.1
+numpy==1.26.4
+pandas==2.1.4
+joblib==1.4.2
+threadpoolctl==3.5.0
+# Версия из образа Airflow: модели, обученные в Airflow, ссылаются на dill,
+# без него api/worker не загружают v2+.
+dill==0.3.1.1

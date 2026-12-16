@@ -1,0 +1,15 @@
+% Схема архитектуры отдельной страницей — для docs/architecture.png в README.
+% Сборка: xelatex architecture.tex, затем
+%   pdftoppm -png -r 400 -singlefile architecture.pdf a && magick a.png -trim -bordercolor white -border 40 ../architecture.png
+\documentclass{article}
+\usepackage[paperwidth=14cm,paperheight=9cm,margin=1cm]{geometry}
+\usepackage{fontspec}
+\usepackage[russian]{babel}
+\usepackage{xcolor}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,fit,calc,backgrounds}
+\input{colors}
+\pagestyle{empty}
+\begin{document}
+\noindent\input{diagram}
+\end{document}

@@ -1,0 +1,51 @@
+% Архитектура MailGuard. Используется в onepager.tex и architecture.tex (PNG для README).
+% Требует: tikz с библиотеками arrows.meta, positioning, fit, calc, backgrounds; цвета из colors.tex.
+\begin{tikzpicture}[
+    font=\fontsize{6.2}{7}\selectfont,
+    box/.style={draw=#1, fill=#1!8, rounded corners=2pt, line width=0.6pt,
+                minimum width=1.6cm, text width=1.52cm, minimum height=0.86cm,
+                align=flush center, inner sep=1.5pt},
+    arr/.style={-{Stealth[length=3.2pt,width=2.6pt]}, line width=0.55pt, draw=mgInk!70},
+    lbl/.style={font=\fontsize{4.9}{5.6}\selectfont, text=mgInk!75, inner sep=0.8pt},
+  ]
+  \newcommand{\sub}[1]{\par\vspace{0.5pt}{\fontsize{4.9}{5.9}\selectfont\color{mgInk!70}#1\par}}
+
+  % --- узлы ---
+  \node[box=mgStream]  (sim)    at (0,2.6)    {\textbf{Симулятор}\sub{поток писем\\бот исправлений}};
+  \node[box=mgStream]  (kafka)  at (2.3,2.6) {\textbf{Kafka}\sub{emails.incoming\\emails.scored}};
+  \node[box=mgModel]   (worker) at (4.6,2.6)  {\textbf{Воркер}\sub{классификация\\потока}};
+  \node[box=mgModel]   (api)    at (4.6,0.4)  {\textbf{API · FastAPI}\sub{/predict /feedback\\Swagger /docs}};
+  \node[box=mgUI]      (ui)     at (0,0.4)    {\textbf{Streamlit UI}\sub{проверка, история,\\аналитика, модели}};
+  \node[box=mgStore, minimum height=2.5cm] (pg) at (6.9,1.5)
+        {\textbf{PostgreSQL}\sub{письма\\предсказания\\исправления\\версии моделей\\витрина метрик}};
+  \node[box=mgStore, minimum height=0.6cm] (models) at (6.9,3.72) {\textbf{models/vN}\sub{артефакты}};
+  \node[box=mgOrch]    (airflow) at (9.2,2.6) {\textbf{Airflow}\sub{переобучение · 1 ч\\витрина · 10 мин}};
+  \node[box=mgUI]      (grafana) at (9.2,0.4) {\textbf{Grafana}\sub{технический и\\бизнес-дашборды}};
+
+  % --- сервис инференса: один образ, горячая замена модели ---
+  \begin{scope}[on background layer]
+    \node[draw=mgModel, dashed, rounded corners=3pt, line width=0.5pt, fit=(worker)(api), inner sep=4pt] (inf) {};
+  \end{scope}
+  \node[lbl, text=mgModel!80!black, align=center] at (4.6,1.5) {сервис\\инференса};
+
+  % --- поток ---
+  \draw[arr] (sim) -- (kafka);
+  \draw[arr] ([yshift=4pt]kafka.east) -- ([yshift=4pt]worker.west);
+  \draw[arr] ([yshift=-4pt]worker.west) -- ([yshift=-4pt]kafka.east);
+  \draw[arr] (worker.east) -- (worker.east -| pg.west);
+  \draw[arr] (api.east) -- (api.east -| pg.west);
+  \draw[arr] (ui) -- node[lbl, above] {письмо, оценка} (api);
+  \draw[arr] (sim.south east) -- node[lbl, sloped, above, pos=0.45] {исправления бота} ([xshift=3pt]api.north west);
+
+  % --- переобучение и горячая замена ---
+  \draw[arr, {Stealth[length=3.2pt,width=2.6pt]}-{Stealth[length=3.2pt,width=2.6pt]}] (airflow.west) -- (airflow.west -| pg.east);
+  \draw[arr] (airflow.north) |- node[lbl, above, pos=0.75] {новая версия} (models.east);
+  \draw[arr, dashed] (models.west) -| node[lbl, above, pos=0.3] {горячая замена · 30 с} (inf.north);
+  \draw[arr] (grafana.west) -- (grafana.west -| pg.east);
+
+  % --- UI читает БД и запускает переобучение ---
+  \draw[line width=0.55pt, draw=mgInk!70] (ui.south) -- ++(0,-0.35) coordinate (b0) -- (b0 -| 10.2,0) coordinate (b1);
+  \draw[arr] (b1) |- (airflow.east);
+  \draw[arr] (b0 -| pg.south) -- (pg.south);
+  \node[lbl, below right] at (b0) {история и аналитика из БД · кнопка «переобучить» $\to$ Airflow};
+\end{tikzpicture}
