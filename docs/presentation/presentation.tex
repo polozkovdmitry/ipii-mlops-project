@@ -1,0 +1,328 @@
+% Презентация MailGuard, 16:9, около 9 минут.
+% Сборка: xelatex presentation.tex (дважды). Цвета и шрифт общие с one-pager.
+\documentclass[aspectratio=169,11pt]{beamer}
+\usepackage{fontspec}
+\usepackage[russian]{babel}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,fit,calc,backgrounds}
+\usepackage{array,booktabs}
+\input{../onepager/colors}
+
+% --- оформление ---
+\usefonttheme{professionalfonts}
+\setbeamertemplate{navigation symbols}{}
+\setbeamersize{text margin left=9mm, text margin right=9mm}
+\setbeamercolor{normal text}{fg=mgInk}
+\setbeamercolor{structure}{fg=mgNavy}
+\setbeamertemplate{frametitle}{%
+  \vspace*{4mm}{\fontsize{17}{20}\selectfont\bfseries\color{mgNavy}\insertframetitle}\par
+  \vspace{1.4mm}{\color{mgNavy!25}\rule{\textwidth}{0.6pt}}}
+\setbeamertemplate{footline}{%
+  \hspace*{9mm}{\fontsize{7}{7}\selectfont\color{mgMuted}MailGuard}\hfill
+  {\fontsize{7}{7}\selectfont\color{mgMuted}\insertframenumber\,/\,\inserttotalframenumber}\hspace*{9mm}%
+  \vspace*{3.5mm}}
+\setbeamertemplate{itemize item}{\raisebox{1pt}{\textcolor{mgNavy}{\rule{3.5pt}{3.5pt}}}}
+\setbeamertemplate{itemize subitem}{\textcolor{mgMuted}{--}}
+\setlength{\leftmargini}{1.1em}
+
+\newcommand{\good}[1]{\textcolor{mgGood}{\bfseries #1}}
+\newcommand{\muted}[1]{\textcolor{mgMuted}{#1}}
+\newcommand{\bignum}[1]{{\fontsize{30}{32}\selectfont\bfseries #1}}
+
+% Без переносов внутри блоков схем
+\newcommand{\nohyph}{\hyphenpenalty=10000\exhyphenpenalty=10000\relax}
+\tikzset{
+  box/.style={draw=#1, fill=#1!8, rounded corners=3pt, line width=0.8pt,
+              minimum width=2.6cm, text width=2.5cm, minimum height=1.1cm,
+              align=center, inner sep=2pt, font=\small\nohyph},
+  step/.style={draw=#1, fill=#1!8, rounded corners=3pt, line width=0.8pt,
+               text width=2.75cm, minimum height=1.35cm, align=center, inner sep=3pt,
+               font=\small\nohyph},
+  arr/.style={-{Stealth[length=6pt,width=5pt]}, line width=0.9pt, draw=mgInk!70},
+  lbl/.style={font=\footnotesize, text=mgInk!75, inner sep=1.5pt},
+}
+\newcommand{\sub}[1]{\\[-1pt]{\footnotesize\color{mgInk!65}#1}}
+
+\begin{document}
+
+% ======================================================================
+% 1. Титул
+\begin{frame}[plain]
+  \begin{tikzpicture}[remember picture, overlay]
+    \fill[mgNavy] (current page.north west) rectangle ([yshift=-46mm]current page.north east);
+    \node[anchor=south west, text=white, inner sep=0] at ([xshift=12mm,yshift=-30mm]current page.north west)
+      {\fontsize{40}{44}\selectfont\bfseries MailGuard};
+    \node[anchor=north west, text=white!85!mgNavy, inner sep=0] at ([xshift=12mm,yshift=-34mm]current page.north west)
+      {\fontsize{11.5}{14}\selectfont фильтр спама и фишинга, который учится на~исправлениях пользователей};
+    \node[anchor=north west, align=left, inner sep=0, text=mgInk] at ([xshift=12mm,yshift=-56mm]current page.north west)
+      {\fontsize{12}{18}\selectfont Полозков Дмитрий \qquad Борис Разумовский\\
+       \fontsize{12}{18}\selectfont Данил Баженов \qquad\quad\, Кирилл Никулин};
+    \node[anchor=north west, align=left, inner sep=0, text=mgMuted] at ([xshift=12mm,yshift=-74mm]current page.north west)
+      {\fontsize{9}{12}\selectfont Финальный проект курса MLOps \quad·\quad github.com/polozkovdmitry/ipii-mlops-project};
+  \end{tikzpicture}
+\end{frame}
+
+% ======================================================================
+% 2. Проблема
+\begin{frame}{Проблема: фильтр устаревает}
+  \vspace{4mm}
+  \begin{itemize}\setlength{\itemsep}{2.5mm}
+    \item Фишинг~— главный вход для атак на компании
+    \item Тексты фишинга постоянно меняются
+    \item Модель, обученная один раз, начинает пропускать новые атаки
+  \end{itemize}
+  \vspace{6mm}
+  \begin{columns}[T]
+    \begin{column}{0.47\textwidth}
+      \begin{tikzpicture}
+        \node[draw=mgStream, fill=mgStream!8, rounded corners=4pt, line width=0.8pt,
+              text width=0.88\linewidth, inner sep=8pt, align=left]
+          {\textbf{Пропущенный фишинг}\\[2pt] инцидент безопасности};
+      \end{tikzpicture}
+    \end{column}
+    \begin{column}{0.47\textwidth}
+      \begin{tikzpicture}
+        \node[draw=mgStore, fill=mgStore!8, rounded corners=4pt, line width=0.8pt,
+              text width=0.88\linewidth, inner sep=8pt, align=left]
+          {\textbf{Ложная блокировка}\\[2pt] потерянное письмо клиента};
+      \end{tikzpicture}
+    \end{column}
+  \end{columns}
+  \vspace{7mm}
+  \textbf{Цель:} модель обновляется сама и не ломает то, что уже работает
+\end{frame}
+
+% ======================================================================
+% 3. Архитектура
+\begin{frame}{Архитектура: два контура}
+  \vspace{3mm}
+  \centering
+  \resizebox{\textwidth}{!}{%
+  \begin{tikzpicture}[x=1cm, y=1cm]
+    % узлы
+    \node[box=mgStream] (sim)     at (0,2.6)    {\textbf{Поток писем}\sub{симулятор}};
+    \node[box=mgStream] (kafka)   at (3.9,2.6)  {\textbf{Kafka}};
+    \node[box=mgModel]  (inf)     at (7.8,2.6)  {\textbf{Сервис инференса}\sub{воркер · API}};
+    \node[box=mgStore]  (pg)      at (11.7,2.6) {\textbf{PostgreSQL}};
+    \node[box=mgUI]     (ui)      at (3.9,0)    {\textbf{Пользователь}\sub{Streamlit UI}};
+    \node[box=mgOrch]   (reg)     at (7.8,0)    {\textbf{Реестр моделей}\sub{версии и статусы}};
+    \node[box=mgOrch]   (airflow) at (11.7,0)   {\textbf{Airflow}\sub{переобучение}};
+
+    % контуры
+    \begin{scope}[on background layer]
+      \fill[mgStream!6, rounded corners=6pt] (-1.55,1.75) rectangle (14.75,3.75);
+      \fill[mgOrch!7, rounded corners=6pt] (-1.55,-0.95) rectangle (14.75,1.05);
+    \end{scope}
+    \node[anchor=north west, font=\footnotesize\bfseries, text=mgStream!80!black] at (-1.45,3.72) {Контур инференса};
+    \node[anchor=south west, font=\footnotesize\bfseries, text=mgOrch] at (-1.45,-0.92) {Контур обучения};
+
+    % стрелки
+    \draw[arr] (sim) -- (kafka);
+    \draw[arr] (kafka) -- (inf);
+    \draw[arr] (inf) -- (pg);
+    \draw[arr] (ui.north) |- node[lbl, above, pos=0.75] {исправления} ([xshift=-7mm]inf.south |- 0,1.4) -- ([xshift=-7mm]inf.south);
+    \draw[arr] (pg) -- node[lbl, right] {исправления} (airflow);
+    \draw[arr] (airflow) -- node[lbl, above, align=center] {новая\\версия} (reg);
+    \draw[arr, dashed] ([xshift=5mm]reg.north) -- node[lbl, right, align=left] {замена без\\остановки} ([xshift=5mm]inf.south);
+  \end{tikzpicture}}
+
+  \vspace{3mm}
+  \raggedright
+  UI и Grafana показывают историю и метрики из PostgreSQL\par\vspace{2mm}
+  Всё поднимается одной командой: \texttt{docker compose up}
+\end{frame}
+
+% ======================================================================
+% 4. Данные и дрейф
+\begin{frame}{Данные и дрейф}
+  \vspace{3mm}
+  \begin{columns}[T]
+    \begin{column}{0.5\textwidth}
+      \begin{itemize}\setlength{\itemsep}{2.5mm}
+        \item Enron-Spam: обычные письма и спам
+        \item Фишинг Nazario:
+          \begin{itemize}
+            \item ранние архивы~— обучение
+            \item 2022--2025~— поток
+          \end{itemize}
+        \item В потоке доля фишинга растёт с~5\% до~40\%
+      \end{itemize}
+    \end{column}
+    \begin{column}{0.46\textwidth}
+      \textbf{Полнота по фишингу у модели v1}\par\vspace{4mm}
+      \begin{tabular}{@{}r@{\hspace{4mm}}l@{}}
+        \bignum{\textcolor{mgGood}{87\%}} & контрольная выборка \\[4mm]
+        \bignum{\textcolor{mgStream}{27\%}} & новые письма потока
+      \end{tabular}
+    \end{column}
+  \end{columns}
+  \vspace{9mm}
+  Модель: TF-IDF (слова и биграммы) + логистическая регрессия
+\end{frame}
+
+% ======================================================================
+% 5. Переобучение
+\begin{frame}{Переобучение: DAG в Airflow}
+  \vspace{3mm}
+  \centering
+  \begin{tikzpicture}[x=1cm, y=1cm]
+    \node[step=mgOrch] (s1) at (0,0)    {\textbf{1. Проверка}\\[1pt] $\ge$\,50 новых исправлений?};
+    \node[step=mgOrch] (s2) at (3.55,0) {\textbf{2. Датасет}\\[1pt] train + исправления};
+    \node[step=mgOrch] (s3) at (7.1,0)  {\textbf{3. Обучение}\\[1pt] кандидат vN};
+    \node[step=mgOrch] (s4) at (10.65,0){\textbf{4. Проверка}\\[1pt] выкатка или отказ};
+    \draw[arr] (s1) -- (s2); \draw[arr] (s2) -- (s3); \draw[arr] (s3) -- (s4);
+  \end{tikzpicture}\par
+  \vspace{1.5mm}
+  {\small\muted{каждый час или по кнопке в интерфейсе}}
+
+  \vspace{5mm}
+  \raggedright
+  \textbf{Кандидат становится активным, только если:}
+  \begin{itemize}\setlength{\itemsep}{1.5mm}
+    \item на контрольной выборке macro-F1 упал не больше чем на 0,01
+      \muted{— старое не сломали}
+    \item на отложенных 20\% исправлений не хуже текущей модели
+      \muted{— на новом стало лучше}
+  \end{itemize}
+  \vspace{2mm}
+  Иначе версия получает статус \texttt{rejected}, работает прежняя
+\end{frame}
+
+% ======================================================================
+% 6. Потоковый инференс
+\begin{frame}{Потоковый инференс через Kafka}
+  \vspace{2mm}
+  \centering
+  \begin{tikzpicture}[x=1cm, y=1cm]
+    \node[box=mgStream, text width=3.1cm] (in) at (0,0) {\texttt{emails.incoming}\sub{3 партиции}};
+    \node[box=mgModel, fill=white] (wb) at (4.85,0.16) {};
+    \node[box=mgModel, fill=white] at (4.7,0.08) {};
+    \node[box=mgModel] (w) at (4.55,0) {\textbf{Воркер} ×\,N};
+    \node[box=mgStore] (pg) at (9.6,0.75) {\textbf{PostgreSQL}\sub{письмо + прогноз}};
+    \node[box=mgStream, text width=3.1cm] (out) at (9.6,-0.95) {\texttt{emails.scored}};
+    \draw[arr] (in) -- (w);
+    \draw[arr] (wb.east) -- node[lbl, above, sloped, pos=0.6] {1. запись} (pg.west);
+    \draw[arr] (wb.east) -- node[lbl, below, sloped, pos=0.6] {2. публикация} (out.west);
+    \draw[arr, dashed] (w.south) to[out=-90, in=-90, looseness=0.8] node[lbl, below] {3. commit offset} (in.south);
+  \end{tikzpicture}
+
+  \vspace{1mm}
+  \raggedright
+  \begin{itemize}\setlength{\itemsep}{1.5mm}
+    \item Offset фиксируется после записи в~БД~— письмо не~теряется при сбое воркера
+    \item Повторная обработка безопасна: запись идемпотентна по \texttt{email\_id}
+  \end{itemize}
+  \vspace{2.5mm}
+  \begin{tabular}{@{}l@{\hspace{12mm}}l@{\hspace{12mm}}l@{}}
+    \muted{1 воркер} & \muted{3 воркера} & \muted{HTTP \texttt{/predict}}\\
+    \textbf{362 письма/с} & \good{584 письма/с} & \textbf{305 запросов/с}, p95 16 мс
+  \end{tabular}
+\end{frame}
+
+% ======================================================================
+% 7. Горячая замена
+\begin{frame}{Замена модели без остановки}
+  \vspace{3mm}
+  \centering
+  \begin{tikzpicture}[x=1cm, y=1cm]
+    \node[step=mgOrch]  (s1) at (0,0)    {\textbf{Airflow}\\[1pt] новая версия \texttt{active}};
+    \node[step=mgModel] (s2) at (3.55,0) {\textbf{API и воркер}\\[1pt] раз в 30 с читают реестр};
+    \node[step=mgModel] (s3) at (7.1,0)  {\textbf{Загрузка}\\[1pt] и~пробный прогноз};
+    \node[step=mgModel] (s4) at (10.65,0){\textbf{Подмена}\\[1pt] между запросами};
+    \draw[arr] (s1) -- (s2); \draw[arr] (s2) -- (s3); \draw[arr] (s3) -- (s4);
+  \end{tikzpicture}
+
+  \vspace{8mm}
+  \raggedright
+  \begin{itemize}\setlength{\itemsep}{3mm}
+    \item Загрузка не удалась~— продолжает работать прежняя версия
+    \item Реестр: таблица версий в PostgreSQL (статус, метрики) + файлы \texttt{models/vN}
+    \item Каждый прогноз хранит версию модели~— качество можно сравнить по версиям
+  \end{itemize}
+\end{frame}
+
+% ======================================================================
+% 8. Интерфейс: проверка письма
+\begin{frame}{Интерфейс: проверка письма}
+  \vspace{2mm}
+  \centering
+  \includegraphics[width=\textwidth,height=5.3cm,keepaspectratio]{img/ui-check.png}\par
+  \vspace{3mm}
+  Класс, вероятности и версия модели. Неверный ответ можно исправить
+\end{frame}
+
+% ======================================================================
+% 9. Интерфейс: реестр моделей
+\begin{frame}{Интерфейс: реестр моделей}
+  \vspace{2mm}
+  \centering
+  \includegraphics[width=\textwidth,height=5.3cm,keepaspectratio]{img/ui-models.png}\par
+  \vspace{3mm}
+  Версии, статусы и метрики. Переобучение можно запустить кнопкой
+\end{frame}
+
+% ======================================================================
+% 10. Мониторинг: пойманный фишинг
+\begin{frame}{Мониторинг: пойманный фишинг}
+  \vspace{2mm}
+  \centering
+  \includegraphics[width=\textwidth,height=5.3cm,keepaspectratio]{img/grafana-recall.png}\par
+  \vspace{3mm}
+  Пунктир~— активация новой версии
+\end{frame}
+
+% ======================================================================
+% 11. Мониторинг: ложные блокировки
+\begin{frame}{Мониторинг: ложные блокировки}
+  \vspace{2mm}
+  \centering
+  \includegraphics[width=\textwidth,height=5.3cm,keepaspectratio]{img/grafana-fpr.png}\par
+  \vspace{3mm}
+  Ещё: витрина \texttt{daily\_metrics} в Airflow каждые 10 минут, JSON-логи всех сервисов
+\end{frame}
+
+% ======================================================================
+% 12. Результат
+\begin{frame}{Результат демо-прогона}
+  \vspace{3mm}
+  \centering
+  \begin{tikzpicture}[x=1cm, y=1cm, every node/.append style={minimum height=1.15cm}]
+    \node[step=mgUI]    (s1) at (0,0)   {\textbf{Чистая база}\\[1pt] модель v1};
+    \node[step=mgStream](s2) at (4.3,0) {\textbf{11 минут}\\[1pt] 63 исправления};
+    \node[step=mgOrch]  (s3) at (8.6,0) {\textbf{v2 выкачена}\\[1pt] автоматически};
+    \draw[arr] (s1) -- (s2); \draw[arr] (s2) -- (s3);
+  \end{tikzpicture}
+
+  \vspace{5mm}
+  {\renewcommand{\arraystretch}{1.25}
+  \begin{tabular}{@{}l@{\hspace{14mm}}r@{\hspace{12mm}}r@{}}
+    \toprule
+    & \textbf{v1} & \textbf{v2} \\
+    \midrule
+    Поймано фишинга & 26\% & \good{82\%} \\
+    Ложные блокировки & 1,4\% & 1,4\% \\
+    Accuracy & 80\% & \good{94\%} \\
+    \bottomrule
+  \end{tabular}\par}
+  \vspace{4mm}
+  {\small\muted{3\,265 писем потока, которых v2 не видела.
+  Контрольная выборка: macro-F1 0,958 $\to$ 0,957}}
+\end{frame}
+
+% ======================================================================
+% 13. Итог
+\begin{frame}{Итог}
+  \vspace{6mm}
+  \begin{itemize}\setlength{\itemsep}{4mm}
+    \item Модель учится на исправлениях пользователей
+    \item Новая версия выходит, только если она не хуже текущей
+    \item Замена модели проходит без остановки сервиса
+  \end{itemize}
+
+  \vspace{14mm}
+  \centering
+  {\Large\bfseries\color{mgNavy} Спасибо!}\par\vspace{1.5mm}
+  {\small\muted{github.com/polozkovdmitry/ipii-mlops-project}}
+\end{frame}
+
+\end{document}
